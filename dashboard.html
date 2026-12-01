@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RouteX — AI-Driven Adaptive SDN Console</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { color: var(--muted); font-size: 0.9rem; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: #1e293b;
+      border: 1px solid var(--panel-border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+    .dot.amber { background: var(--amber); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .svg-wrap {
+      background: #090e1a;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    svg { width: 100%; height: auto; display: block; }
+
+    .link-line {
+      stroke: #374151;
+      stroke-width: 3;
+      fill: none;
+      transition: stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+    .link-line.active-a { stroke: var(--blue); stroke-width: 5; filter: drop-shadow(0 0 6px rgba(59,130,246,0.6)); }
+    .link-line.active-b { stroke: var(--amber); stroke-width: 5; filter: drop-shadow(0 0 6px rgba(245,158,11,0.6)); }
+
+    .node-rect { fill: #1f2937; stroke: #4b5563; stroke-width: 2; rx: 8; }
+    .node-rect.gw { stroke: var(--blue); }
+    .node-host { fill: #0f172a; stroke: var(--green); stroke-width: 2; }
+    .node-label { fill: #f9fafb; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
+    .node-sub { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+    .edge-label { fill: var(--muted); font-size: 11px; font-family: var(--mono); text-anchor: middle; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
+    button.amber-btn { background: var(--amber); color: #111827; }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      background: #090e1a;
+      color: #d1d5db;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      resize: vertical;
+    }
+
+    .timeline {
+      margin-top: 14px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .event-item {
+      background: #0f172a;
+      border-left: 3px solid var(--blue);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .event-item.warn { border-left-color: var(--amber); }
+    .event-item.ok { border-left-color: var(--green); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-box .val { font-size: 1.15rem; font-weight: 700; font-family: var(--mono); }
+    .stat-box .lbl { font-size: 0.75rem; color: var(--muted); }
+
+    .loss-bar-bg {
+      margin-top: 14px;
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      height: 14px;
+      overflow: hidden;
+    }
+    .loss-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--green);
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .q-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .q-card {
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .q-card h3 { font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .q-val { font-size: 1.5rem; font-weight: 700; font-family: var(--mono); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>RouteX — AI-Driven Adaptive SDN Console</h1>
+      <p>OpenFlow 1.3 · Diamond Topology · Q-Learning Telemetry &amp; Path Visualizer</p>
+    </div>
+    <div class="badge" id="activePathBadge">
+      <span class="dot" id="activePathDot"></span>
+      <span id="activePathText">Active Path: Path A [1, 2, 4]</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Diamond Topology SVG -->
+    <section class="card">
+      <h2>
+        Diamond Topology
+        <span style="font-size: 0.8rem; color: var(--muted);">h1 ↔ s1 ↔ {s2 | s3} ↔ s4 ↔ h2</span>
+      </h2>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 600 320" aria-label="RouteX Diamond Topology">
+          <!-- Host links -->
+          <line id="link-h1-s1" class="link-line active-a" x1="70" y1="160" x2="170" y2="160" />
+          <line id="link-s4-h2" class="link-line active-a" x1="430" y1="160" x2="530" y2="160" />
+
+          <!-- Path A links -->
+          <line id="link-s1-s2" class="link-line active-a" x1="195" y1="145" x2="300" y2="65" />
+          <line id="link-s2-s4" class="link-line active-a" x1="300" y1="65" x2="405" y2="145" />
+
+          <!-- Path B links -->
+          <line id="link-s1-s3" class="link-line" x1="195" y1="175" x2="300" y2="255" />
+          <line id="link-s3-s4" class="link-line" x1="300" y1="255" x2="405" y2="175" />
+
+          <!-- Edge Labels -->
+          <text class="edge-label" x="235" y="92">2ms (A)</text>
+          <text class="edge-label" x="365" y="92">2ms (A)</text>
+          <text class="edge-label" x="235" y="232">5ms (B)</text>
+          <text class="edge-label" x="365" y="232">5ms (B)</text>
+
+          <!-- h1 -->
+          <circle class="node-host" cx="55" cy="160" r="24" />
+          <text class="node-label" x="55" y="156">h1</text>
+          <text class="node-sub" x="55" y="172">10.0.0.1</text>
+
+          <!-- s1 -->
+          <rect class="node-rect gw" x="155" y="135" width="70" height="50" />
+          <text class="node-label" x="190" y="155">s1</text>
+          <text class="node-sub" x="190" y="172">GW / Root</text>
+
+          <!-- s2 -->
+          <rect class="node-rect" x="265" y="35" width="70" height="50" />
+          <text class="node-label" x="300" y="55">s2</text>
+          <text class="node-sub" x="300" y="72">Path A</text>
+
+          <!-- s3 -->
+          <rect class="node-rect" x="265" y="235" width="70" height="50" />
+          <text class="node-label" x="300" y="255">s3</text>
+          <text class="node-sub" x="300" y="272">Path B</text>
+
+          <!-- s4 -->
+          <rect class="node-rect" x="375" y="135" width="70" height="50" />
+          <text class="node-label" x="410" y="155">s4</text>
+          <text class="node-sub" x="410" y="172">Egress</text>
+
+          <!-- h2 -->
+          <circle class="node-host" cx="545" cy="160" r="24" />
+          <text class="node-label" x="545" y="156">h2</text>
+          <text class="node-sub" x="545" y="172">10.0.0.2</text>
+        </svg>
+      </div>
+      <div class="btn-row">
+        <button onclick="highlightPath('A')">Preview Path A</button>
+        <button class="amber-btn" onclick="highlightPath('B')">Preview Path B</button>
+        <button class="secondary" onclick="loadSampleData()">Load Sample Logs</button>
+      </div>
+    </section>
+
+    <!-- Q-Table Inspector -->
+    <section class="card">
+      <h2>Q-Table State Inspector</h2>
+      <p style="font-size: 0.85rem; color: var(--muted);">
+        Flow: <code id="qFlowLabel">10.0.0.1 → 10.0.0.2</code> · Learning Rate α = 0.1 · ε = 0.1
+      </p>
+      <div class="q-grid">
+        <div class="q-card">
+          <h3>Path A [1, 2, 4]</h3>
+          <div class="q-val" id="qValA" style="color: var(--blue);">0.0000</div>
+        </div>
+        <div class="q-card">
+          <h3>Path B [1, 3, 4]</h3>
+          <div class="q-val" id="qValB" style="color: var(--amber);">0.0000</div>
+        </div>
+      </div>
+      <div class="timeline" id="qHistory" style="margin-top: 14px;">
+        <div class="event-item">Awaiting [Q-Table Update] entries from controller logs...</div>
+      </div>
+    </section>
+
+    <!-- Terminal 1: Controller Log Parser -->
+    <section class="card">
+      <h2>Terminal 1 — Controller Log Parser</h2>
+      <textarea id="logInput" placeholder="Paste controller.log / Terminal 1 output here..."></textarea>
+      <div class="btn-row">
+        <button onclick="parseControllerLog()">Parse log</button>
+        <button class="secondary" onclick="document.getElementById('logInput').value=''">Clear</button>
+      </div>
+      <div class="timeline" id="logTimeline"></div>
+    </section>
+
+    <!-- Terminal 2: Mininet Ping Parser -->
+    <section class="card">
+      <h2>Terminal 2 — Mininet Ping Parser</h2>
+      <textarea id="pingInput" placeholder="Paste mininet> h1 ping -c 3 h2 output here..."></textarea>
+      <div class="btn-row">
+        <button onclick="parsePingOutput()">Parse ping</button>
+        <button class="secondary" onclick="document.getElementById('pingInput').value=''">Clear</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="val" id="rttMin">—</div><div class="lbl">Min RTT</div></div>
+        <div class="stat-box"><div class="val" id="rttAvg">—</div><div class="lbl">Avg RTT</div></div>
+        <div class="stat-box"><div class="val" id="rttMax">—</div><div class="lbl">Max RTT</div></div>
+      </div>
+      <div style="margin-top: 12px; display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted);">
+        <span>Delivery / Loss</span>
+        <span id="lossLabel">—</span>
+      </div>
+      <div class="loss-bar-bg">
+        <div class="loss-bar-fill" id="lossBar" style="width: 0%;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function highlightPath(path) {
+      const all = ["link-h1-s1", "link-s4-h2", "link-s1-s2", "link-s2-s4", "link-s1-s3", "link-s3-s4"];
+      all.forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove("active-a", "active-b");
+      });
+
+      const dot = document.getElementById("activePathDot");
+      const text = document.getElementById("activePathText");
+
+      if (path === "B") {
+        ["link-h1-s1", "link-s1-s3", "link-s3-s4", "link-s4-h2"].forEach(id =>
+          document.getElementById(id).classList.add("active-b")
+        );
+        dot.classList.add("amber");
+        text.textContent = "Active Path: Path B [1, 3, 4]";
+      } else {
+        ["link-h1-s1", "link-s1-s2", "link-s2-s4", "link-s4-h2"].forEach(id =>
+          document.getElementById(id).classList.add("active-a")
+        );
+        dot.classList.remove("amber");
+        text.textContent = "Active Path: Path A [1, 2, 4]";
+      }
+    }
+
+    function parseControllerLog() {
+      const raw = document.getElementById("logInput").value;
+      const lines = raw.split(/\r?\n/).filter(Boolean);
+      const timeline = document.getElementById("logTimeline");
+      const qHistory = document.getElementById("qHistory");
+      timeline.innerHTML = "";
+      const qEvents = [];
+
+      let latestPath = "A";
+
+      lines.forEach(line => {
+        if (
+          line.includes("[Gateway Hit]") ||
+          line.includes("[AI Engine]") ||
+          line.includes("[Phase 3]") ||
+          line.includes("[Flow Install]") ||
+          line.includes("[Q-Table Update]")
+        ) {
+          const item = document.createElement("div");
+          item.className = "event-item";
+          if (line.includes("High latency") || line.includes("[1, 3, 4]")) item.classList.add("warn");
+          if (line.includes("[Flow Install]")) item.classList.add("ok");
+          item.textContent = line.trim();
+          timeline.appendChild(item);
+
+          if (line.includes("[1, 3, 4]") || line.includes("path_B")) latestPath = "B";
+          if (line.includes("[1, 2, 4]")) latestPath = "A";
+
+          if (line.includes("[Q-Table Update]")) {
+            qEvents.push(line.trim());
+            const flowMatch = line.match(/flow=([^\s|]+)/);
+            if (flowMatch) document.getElementById("qFlowLabel").textContent = flowMatch[1];
+            const qaMatch = line.match(/'path_A':\s*([-0-9.]+)/);
+            const qbMatch = line.match(/'path_B':\s*([-0-9.]+)/);
+            if (qaMatch) document.getElementById("qValA").textContent = parseFloat(qaMatch[1]).toFixed(4);
+            if (qbMatch) document.getElementById("qValB").textContent = parseFloat(qbMatch[1]).toFixed(4);
+          }
+        }
+      });
+
+      if (qEvents.length > 0) {
+        qHistory.innerHTML = "";
+        qEvents.slice(-5).forEach(ev => {
+          const div = document.createElement("div");
+          div.className = "event-item warn";
+          div.textContent = ev;
+          qHistory.appendChild(div);
+        });
+      }
+
+      if (timeline.children.length === 0) {
+        timeline.innerHTML = '<div class="event-item">No RouteX decision lines found in log input.</div>';
+      }
+      highlightPath(latestPath);
+    }
+
+    function parsePingOutput() {
+      const raw = document.getElementById("pingInput").value;
+      const rttMatch = raw.match(/rtt\s+min\/avg\/max\/mdev\s*=\s*([0-9.]+)\/([0-9.]+)\/([0-9.]+)/);
+      const lossMatch = raw.match(/(\d+(?:\.\d+)?)%\s+packet\s+loss/);
+
+      if (rttMatch) {
+        document.getElementById("rttMin").textContent = `${rttMatch[1]} ms`;
+        document.getElementById("rttAvg").textContent = `${rttMatch[2]} ms`;
+        document.getElementById("rttMax").textContent = `${rttMatch[3]} ms`;
+      }
+
+      if (lossMatch) {
+        const loss = parseFloat(lossMatch[1]);
+        const delivered = Math.max(0, 100 - loss);
+        const bar = document.getElementById("lossBar");
+        bar.style.width = `${delivered}%`;
+        bar.style.background = loss === 0 ? "var(--green)" : loss < 50 ? "var(--amber)" : "var(--red)";
+        document.getElementById("lossLabel").textContent = `${delivered.toFixed(0)}% delivered (${loss}% loss)`;
+      }
+    }
+
+    function loadSampleData() {
+      document.getElementById("logInput").value = [
+        ">>> [RouteX] AI Controller Initialized",
+        "[Gateway Hit] Registered address seen: 10.0.0.2",
+        "[Q-Table Update] flow=10.0.0.1->10.0.0.2 | path=path_A | latency=60.00ms | reward=-5.0 | Q: 0.0000 -> -0.5000 | table={'path_A': -0.5, 'path_B': 0.0}",
+        "[AI Engine] High latency detected (>50ms). Rerouting via Path B...",
+        "[Phase 3] AI-selected path: [1, 3, 4]",
+        "[Flow Install] Pushed priority=100 OFPFlowMod rules for path_B (10.0.0.1<->10.0.0.2) on switches [1, 3, 4]"
+      ].join("\n");
+
+      document.getElementById("pingInput").value = [
+        "PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.",
+        "64 bytes from 10.0.0.2: icmp_seq=1 ttl=64 time=2.656 ms",
+        "64 bytes from 10.0.0.2: icmp_seq=2 ttl=64 time=0.118 ms",
+        "64 bytes from 10.0.0.2: icmp_seq=3 ttl=64 time=0.062 ms",
+        "--- 10.0.0.2 ping statistics ---",
+        "3 packets transmitted, 3 received, 0% packet loss, time 2044ms",
+        "rtt min/avg/max/mdev = 0.062/0.945/2.656/1.209 ms"
+      ].join("\n");
+
+      parseControllerLog();
+      parsePingOutput();
+    }
+  </script>
+</body>
+</html>

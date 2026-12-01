@@ -1,0 +1,1 @@
+"""RouteX gateway registry package."""
